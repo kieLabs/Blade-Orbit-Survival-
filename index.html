@@ -1,0 +1,1977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Blade Orbit Survival</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            box-sizing: border-box;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #2b2118;
+            font-family: 'Nunito', sans-serif;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .game-title {
+            font-family: 'Fredoka One', cursive;
+            text-shadow: 0 3px 0 #1a110a, 0 5px 10px rgba(0,0,0,0.6);
+        }
+        .hud-text {
+            text-shadow: 0 2px 4px rgba(0,0,0,0.85);
+        }
+        .btn-3d {
+            box-shadow: 0 5px 0 #14532d, 0 8px 14px rgba(0,0,0,0.4);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #14532d, 0 4px 8px rgba(0,0,0,0.4);
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <!-- Fullscreen Responsive Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <div id="hud" class="fixed top-0 left-0 w-full pointer-events-none flex flex-col items-center pt-3 px-3 z-10 hidden">
+        <div class="flex items-center justify-between w-full max-w-md mb-1">
+            <div class="flex items-center gap-1.5">
+                <div class="bg-black/50 backdrop-blur-sm px-3 py-1 rounded-full border border-white/20 text-amber-300 font-black text-sm flex items-center gap-1">
+                    <span>🗡️</span> <span id="knifeCountDisplay">10</span>
+                </div>
+                <div class="bg-black/50 backdrop-blur-sm px-2.5 py-1 rounded-full border border-red-400/30 text-red-300 font-black text-xs flex items-center gap-1">
+                    <span>⚔️</span> <span id="dmgDisplay">20</span>
+                </div>
+            </div>
+            <div class="text-white font-black text-xl sm:text-2xl tracking-wide hud-text" id="levelDisplay">
+                Level. 1
+            </div>
+            <div class="flex items-center gap-1.5 pointer-events-auto">
+                <button id="shopHudBtn" class="bg-amber-600/80 hover:bg-amber-500 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-amber-300/40 text-white font-bold text-xs active:scale-95">
+                    🎨 Shop
+                </button>
+                <button id="soundToggleBtn" class="bg-black/50 backdrop-blur-sm p-1.5 rounded-full border border-white/20 text-white text-sm active:scale-95">
+                    🔊
+                </button>
+            </div>
+        </div>
+        
+        <div class="text-amber-100 font-bold text-xs sm:text-sm hud-text mb-1.5" id="targetDisplay">
+            Defeat the target: 0/10
+        </div>
+
+        <!-- Level / Boss Progress Bar -->
+        <div class="w-52 sm:w-64 h-3 bg-black/60 rounded-full p-0.5 border border-white/20 overflow-hidden mb-1">
+            <div id="progressBar" class="h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full transition-all duration-200" style="width: 0%;"></div>
+        </div>
+
+        <!-- Active Buffs Status Bar -->
+        <div id="activeBuffsBar" class="flex gap-2 mt-1"></div>
+    </div>
+
+    <!-- Bottom Quick Powers Bar -->
+    <div id="powersBar" class="fixed bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 z-10 hidden">
+        <button id="pwrMagnetBtn" class="relative w-14 h-14 rounded-2xl bg-gradient-to-b from-blue-500 to-blue-700 border-2 border-blue-300 shadow-lg flex flex-col items-center justify-center text-white active:scale-95 transition">
+            <span class="text-xl">🧲</span>
+            <span class="text-[9px] font-black uppercase">Magnet</span>
+            <span id="cdMagnet" class="absolute inset-0 bg-black/75 rounded-xl flex items-center justify-center text-xs font-black hidden">15s</span>
+        </button>
+        <button id="pwrRageBtn" class="relative w-14 h-14 rounded-2xl bg-gradient-to-b from-red-500 to-red-700 border-2 border-red-300 shadow-lg flex flex-col items-center justify-center text-white active:scale-95 transition">
+            <span class="text-xl">🔥</span>
+            <span class="text-[9px] font-black uppercase">Frenzy</span>
+            <span id="cdRage" class="absolute inset-0 bg-black/75 rounded-xl flex items-center justify-center text-xs font-black hidden">18s</span>
+        </button>
+        <button id="pwrSpeedBtn" class="relative w-14 h-14 rounded-2xl bg-gradient-to-b from-emerald-500 to-emerald-700 border-2 border-emerald-300 shadow-lg flex flex-col items-center justify-center text-white active:scale-95 transition">
+            <span class="text-xl">⚡</span>
+            <span class="text-[9px] font-black uppercase">Dash</span>
+            <span id="cdSpeed" class="absolute inset-0 bg-black/75 rounded-xl flex items-center justify-center text-xs font-black hidden">12s</span>
+        </button>
+        <button id="pwrHealBtn" class="relative w-14 h-14 rounded-2xl bg-gradient-to-b from-pink-500 to-pink-700 border-2 border-pink-300 shadow-lg flex flex-col items-center justify-center text-white active:scale-95 transition">
+            <span class="text-xl">💖</span>
+            <span class="text-[9px] font-black uppercase">Heal</span>
+            <span id="cdHeal" class="absolute inset-0 bg-black/75 rounded-xl flex items-center justify-center text-xs font-black hidden">20s</span>
+        </button>
+    </div>
+
+    <!-- Virtual Joystick Visual Hint (Appears on touch/drag) -->
+    <div id="joystickZone" class="fixed pointer-events-none z-10 hidden">
+        <div id="joystickBase" class="w-24 h-24 rounded-full border-2 border-white/30 bg-white/10 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
+            <div id="joystickStick" class="w-10 h-10 rounded-full bg-white/50 shadow-lg"></div>
+        </div>
+    </div>
+
+    <!-- Start / Menu Overlay -->
+    <div id="startScreen" class="fixed inset-0 bg-black/65 backdrop-blur-sm flex flex-col items-center justify-center p-4 z-20">
+        <div class="bg-[#3b2a1e] border-4 border-[#6e4f38] rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl">
+            <div class="text-5xl mb-2">⚔️👑</div>
+            <h1 class="game-title text-3xl sm:text-4xl text-amber-400 mb-2">BLADE ORBIT</h1>
+            <p class="text-amber-100/85 text-xs sm:text-sm mb-5 font-semibold">
+                Collect blades, clash with enemies, use powers, unlock unlimited designs & defeat Giant Bosses!
+            </p>
+            
+            <div class="bg-black/35 rounded-2xl p-3 mb-5 text-left text-xs text-amber-200/95 space-y-1.5 border border-white/10">
+                <div class="flex items-center gap-2"><span>⚔️</span> <span><b>Blade Clash:</b> Hitting enemy blades drops knives for both to collect!</span></div>
+                <div class="flex items-center gap-2"><span>👹</span> <span><b>Giant Bosses:</b> Every level ends with a unique Giant Boss!</span></div>
+                <div class="flex items-center gap-2"><span>🎬</span> <span><b>Unlimited Armory:</b> Watch ads to unlock stronger knives, avatars & maps!</span></div>
+            </div>
+
+            <div class="space-y-3">
+                <button id="startBtn" class="btn-3d w-full py-3.5 bg-gradient-to-b from-green-500 to-green-600 text-white font-black text-xl rounded-2xl tracking-wider uppercase cursor-pointer">
+                    PLAY NOW
+                </button>
+                <button id="openShopMenuBtn" class="btn-3d w-full py-3 bg-gradient-to-b from-amber-500 to-amber-600 text-white font-black text-base rounded-2xl tracking-wider uppercase cursor-pointer" style="box-shadow: 0 5px 0 #78350f, 0 8px 12px rgba(0,0,0,0.4);">
+                    🎨 UNLIMITED ARMORY & SKINS
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Unlimited Sequential Unlock Armory Modal -->
+    <div id="shopModal" class="fixed inset-0 bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-4 z-40 hidden">
+        <div class="bg-[#2d1f16] border-4 border-[#6e4f38] rounded-3xl p-4 sm:p-6 max-w-md w-full max-h-[88vh] flex flex-col shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="game-title text-2xl text-amber-400">UNLIMITED ARMORY</h2>
+                <button id="closeShopBtn" class="w-9 h-9 rounded-full bg-red-600 text-white font-black text-lg flex items-center justify-center active:scale-95">✕</button>
+            </div>
+
+            <!-- Category Tabs -->
+            <div class="grid grid-cols-3 gap-2 mb-3 bg-black/40 p-1.5 rounded-2xl">
+                <button data-tab="knives" class="shop-tab py-2 rounded-xl font-black text-xs uppercase bg-amber-500 text-black transition">🗡️ Knives</button>
+                <button data-tab="avatars" class="shop-tab py-2 rounded-xl font-black text-xs uppercase text-amber-200 hover:bg-white/10 transition">🦸 Avatars</button>
+                <button data-tab="backgrounds" class="shop-tab py-2 rounded-xl font-black text-xs uppercase text-amber-200 hover:bg-white/10 transition">🗺️ Arenas</button>
+            </div>
+
+            <div id="shopInfoBanner" class="bg-amber-950/80 border border-amber-500/30 rounded-xl p-2 mb-3 text-center text-xs text-amber-200 font-bold">
+                Unlock items in order by watching a quick Ad! New designs generate infinitely!
+            </div>
+
+            <!-- Scrollable Items List -->
+            <div id="shopItemsContainer" class="flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Simulated Ad Overlay -->
+    <div id="adModal" class="fixed inset-0 bg-black/95 flex flex-col items-center justify-center p-6 z-50 hidden">
+        <div class="bg-zinc-900 border-2 border-amber-400/50 rounded-3xl p-6 max-w-xs w-full text-center shadow-2xl">
+            <div class="text-4xl mb-3 animate-bounce">🎬</div>
+            <h3 class="text-white font-black text-xl mb-1">Sponsor Reward Ad</h3>
+            <p class="text-zinc-400 text-xs mb-4">Unlocking your next exclusive item & boosting power...</p>
+            <div class="w-full h-3 bg-zinc-800 rounded-full overflow-hidden mb-3">
+                <div id="adProgressBar" class="h-full bg-amber-400 transition-all duration-100" style="width: 0%;"></div>
+            </div>
+            <div id="adTimerText" class="text-amber-400 font-black text-sm">3s remaining...</div>
+        </div>
+    </div>
+
+    <!-- Level Complete / Game Over Modal -->
+    <div id="endModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-6 z-30 hidden">
+        <div class="bg-[#3b2a1e] border-4 border-[#6e4f38] rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl">
+            <div id="modalIcon" class="text-6xl mb-2">🏆</div>
+            <h2 id="modalTitle" class="game-title text-3xl text-amber-400 mb-2">LEVEL CLEARED!</h2>
+            <p id="modalSubtitle" class="text-amber-100 text-base mb-6 font-bold">
+                Awesome blade mastery! Ready for the next wave?
+            </p>
+            <button id="modalActionBtn" class="btn-3d w-full py-4 bg-gradient-to-b from-amber-500 to-amber-600 text-white font-black text-xl rounded-2xl tracking-wider uppercase cursor-pointer" style="box-shadow: 0 6px 0 #78350f, 0 10px 15px rgba(0,0,0,0.4);">
+                NEXT LEVEL
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // AUDIO SYSTEM (Web Audio API - No External Files)
+        // ==========================================
+        const AudioEngine = {
+            ctx: null,
+            muted: false,
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            playSlash() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    const freq = 300 + Math.random() * 250;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.08);
+                    
+                    gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.08);
+                } catch(e) {}
+            },
+            playClash() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1100 + Math.random() * 400, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(320, this.ctx.currentTime + 0.11);
+                    gain.gain.setValueAtTime(0.14, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.11);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.11);
+                } catch(e) {}
+            },
+            playPickup() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(520, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(980, this.ctx.currentTime + 0.12);
+                    
+                    gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.12);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.12);
+                } catch(e) {}
+            },
+            playPower() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(360, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(880, this.ctx.currentTime + 0.25);
+                    gain.gain.setValueAtTime(0.16, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.25);
+                } catch(e) {}
+            },
+            playHit() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(45, this.ctx.currentTime + 0.15);
+                    
+                    gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.15);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.15);
+                } catch(e) {}
+            },
+            playWin() {
+                if (this.muted || !this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((n, idx) => {
+                    setTimeout(() => {
+                        try {
+                            const osc = this.ctx.createOscillator();
+                            const gain = this.ctx.createGain();
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(n, this.ctx.currentTime);
+                            gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+                            osc.connect(gain);
+                            gain.connect(this.ctx.destination);
+                            osc.start();
+                            osc.stop(this.ctx.currentTime + 0.25);
+                        } catch(e) {}
+                    }, idx * 90);
+                });
+            }
+        };
+
+        // ==========================================
+        // UNLIMITED SEQUENTIAL DESIGN GENERATOR
+        // ==========================================
+        const knifePrefixes = ['Iron', 'Crimson', 'Shadow', 'Golden', 'Frost', 'Venom', 'Plasma', 'Dragon', 'Celestial', 'Omega', 'Void', 'Solar', 'Cyber', 'Mythic'];
+        const knifeShapes = ['dagger', 'scimitar', 'katana', 'broadsword', 'crystal', 'flame'];
+
+        function createKnifeDesign(index) {
+            const basePresets = [
+                { name: 'Hunter Knife', bladeTop: '#f1f5f9', bladeBot: '#94a3b8', hilt: '#5c3a21', glow: null, shape: 'dagger' },
+                { name: 'Bronze Cleaver', bladeTop: '#fcd34d', bladeBot: '#b45309', hilt: '#451a03', glow: null, shape: 'broadsword' },
+                { name: 'Emerald Fang', bladeTop: '#6ee7b7', bladeBot: '#059669', hilt: '#064e3b', glow: '#34d399', shape: 'dagger' },
+                { name: 'Ruby Saber', bladeTop: '#fda4af', bladeBot: '#e11d48', hilt: '#4c0519', glow: '#fb7185', shape: 'scimitar' },
+                { name: 'Cobalt Katana', bladeTop: '#93c5fd', bladeBot: '#2563eb', hilt: '#1e1b4b', glow: '#60a5fa', shape: 'katana' },
+                { name: 'Amethyst Shard', bladeTop: '#e9d5ff', bladeBot: '#9333ea', hilt: '#3b0764', glow: '#c084fc', shape: 'crystal' },
+                { name: 'Solar Blade', bladeTop: '#fef08a', bladeBot: '#eab308', hilt: '#713f12', glow: '#facc15', shape: 'flame' },
+                { name: 'Obsidian Edge', bladeTop: '#94a3b8', bladeBot: '#1e293b', hilt: '#090d16', glow: '#ef4444', shape: 'katana' },
+                { name: 'Frostbite Spike', bladeTop: '#e0f2fe', bladeBot: '#0284c7', hilt: '#0c4a6e', glow: '#38bdf8', shape: 'crystal' },
+                { name: 'Dragonfire Saber', bladeTop: '#fed7aa', bladeBot: '#ea580c', hilt: '#431407', glow: '#fb923c', shape: 'flame' }
+            ];
+            const powerMult = +(1 + index * 0.08).toFixed(2); // Power increases progressively!
+            if (index < basePresets.length) {
+                return { id: index, ...basePresets[index], powerMult };
+            }
+            const hue = (index * 47) % 360;
+            const prefix = knifePrefixes[index % knifePrefixes.length];
+            const shape = knifeShapes[index % knifeShapes.length];
+            return {
+                id: index,
+                name: `${prefix} Blade Mk.${index + 1}`,
+                bladeTop: `hsl(${hue}, 90%, 82%)`,
+                bladeBot: `hsl(${hue}, 80%, 45%)`,
+                hilt: `hsl(${(hue + 180) % 360}, 45%, 22%)`,
+                glow: `hsl(${hue}, 95%, 60%)`,
+                shape,
+                powerMult
+            };
+        }
+
+        const avatarTitles = ['Forest Ranger', 'Crimson Knight', 'Shadow Ninja', 'Frost Mage', 'Golden Paladin', 'Cyber Samurai', 'Void Walker', 'Sun Valkyrie', 'Venom Assassin', 'Storm Lord'];
+        function createAvatarDesign(index) {
+            const basePresets = [
+                { name: 'Forest Ranger', tunic: '#15803d', hair: '#451a03', skin: '#fed7aa', crown: '#facc15', cape: null },
+                { name: 'Crimson Knight', tunic: '#b91c1c', hair: '#1e293b', skin: '#fde68a', crown: '#e2e8f0', cape: '#7f1d1d' },
+                { name: 'Shadow Ninja', tunic: '#1e293b', hair: '#090d16', skin: '#fed7aa', crown: '#ef4444', cape: '#0f172a' },
+                { name: 'Frost Mage', tunic: '#0369a1', hair: '#e0f2fe', skin: '#ffedd5', crown: '#38bdf8', cape: '#0c4a6e' },
+                { name: 'Golden Paladin', tunic: '#eab308', hair: '#fef08a', skin: '#fed7aa', crown: '#ffffff', cape: '#b45309' },
+                { name: 'Amethyst Witch', tunic: '#6b21a8', hair: '#f3e8ff', skin: '#fde68a', crown: '#d8b4fe', cape: '#3b0764' },
+                { name: 'Emerald Druid', tunic: '#047857', hair: '#86efac', skin: '#fed7aa', crown: '#fde047', cape: '#064e3b' },
+                { name: 'Solar Samurai', tunic: '#ea580c', hair: '#1c1917', skin: '#ffedd5', crown: '#facc15', cape: '#9a3412' },
+                { name: 'Cyber Striker', tunic: '#0f766e', hair: '#2dd4bf', skin: '#fed7aa', crown: '#f43f5e', cape: '#134e4a' },
+                { name: 'Royal Monarch', tunic: '#4338ca', hair: '#fbbf24', skin: '#fde68a', crown: '#facc15', cape: '#312e81' }
+            ];
+            if (index < basePresets.length) {
+                return { id: index, ...basePresets[index] };
+            }
+            const hue = (index * 63) % 360;
+            return {
+                id: index,
+                name: `${avatarTitles[index % avatarTitles.length]} #${index + 1}`,
+                tunic: `hsl(${hue}, 72%, 38%)`,
+                hair: `hsl(${(hue + 40) % 360}, 65%, 24%)`,
+                skin: '#fed7aa',
+                crown: `hsl(${(hue + 140) % 360}, 90%, 60%)`,
+                cape: `hsl(${hue}, 80%, 22%)`
+            };
+        }
+
+        const arenaTitles = ['Earthen Ruins', 'Emerald Glade', 'Obsidian Caldera', 'Frozen Tundra', 'Desert Dunes', 'Amethyst Cavern', 'Crimson Courtyard', 'Golden Sanctuary', 'Cyber Grid', 'Astral Void'];
+        function createBgDesign(index) {
+            const basePresets = [
+                { name: 'Earthen Ruins', floor: '#8b6f56', wall: '#3b2818', crystal1: '#fde047', crystal2: '#ca8a04', rock: '#4a3b32' },
+                { name: 'Emerald Glade', floor: '#3f6212', wall: '#1a2e05', crystal1: '#6ee7b7', crystal2: '#059669', rock: '#365314' },
+                { name: 'Obsidian Caldera', floor: '#3f3f46', wall: '#18181b', crystal1: '#fb923c', crystal2: '#dc2626', rock: '#27272a' },
+                { name: 'Frozen Tundra', floor: '#475569', wall: '#0f172a', crystal1: '#bae6fd', crystal2: '#0284c7', rock: '#334155' },
+                { name: 'Desert Dunes', floor: '#b45309', wall: '#451a03', crystal1: '#fef08a', crystal2: '#d97706', rock: '#78350f' },
+                { name: 'Amethyst Cavern', floor: '#4c1d95', wall: '#1e1b4b', crystal1: '#f0abfc', crystal2: '#a21caf', rock: '#3b0764' },
+                { name: 'Crimson Courtyard', floor: '#7f1d1d', wall: '#450a0a', crystal1: '#fda4af', crystal2: '#e11d48', rock: '#4c0519' },
+                { name: 'Teal Temple', floor: '#115e59', wall: '#042f2e', crystal1: '#99f6e4', crystal2: '#0d9488', rock: '#134e4a' },
+                { name: 'Slate Fortress', floor: '#52525b', wall: '#27272a', crystal1: '#fde047', crystal2: '#eab308', rock: '#3f3f46' },
+                { name: 'Midnight Abyss', floor: '#1e293b', wall: '#020617', crystal1: '#a5b4fc', crystal2: '#4f46e5', rock: '#0f172a' }
+            ];
+            if (index < basePresets.length) {
+                return { id: index, ...basePresets[index] };
+            }
+            const hue = (index * 53) % 360;
+            return {
+                id: index,
+                name: `${arenaTitles[index % arenaTitles.length]} ${index + 1}`,
+                floor: `hsl(${hue}, 32%, 36%)`,
+                wall: `hsl(${hue}, 45%, 14%)`,
+                crystal1: `hsl(${(hue + 150) % 360}, 90%, 75%)`,
+                crystal2: `hsl(${(hue + 150) % 360}, 80%, 45%)`,
+                rock: `hsl(${hue}, 25%, 24%)`
+            };
+        }
+
+        // Armory State (Starts with 10 items each; whenever 1 is unlocked, a new one is appended infinitely!)
+        const armory = {
+            activeTab: 'knives',
+            knives: { items: [], unlockedCount: 1, selectedId: 0 },
+            avatars: { items: [], unlockedCount: 1, selectedId: 0 },
+            backgrounds: { items: [], unlockedCount: 1, selectedId: 0 }
+        };
+
+        for (let i = 0; i < 10; i++) {
+            armory.knives.items.push(createKnifeDesign(i));
+            armory.avatars.items.push(createAvatarDesign(i));
+            armory.backgrounds.items.push(createBgDesign(i));
+        }
+
+        function getSelectedKnife() { return armory.knives.items[armory.knives.selectedId]; }
+        function getSelectedAvatar() { return armory.avatars.items[armory.avatars.selectedId]; }
+        function getSelectedBg() { return armory.backgrounds.items[armory.backgrounds.selectedId]; }
+
+        // ==========================================
+        // GAME SETUP & CANVAS SIZING
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // UI Elements
+        const hud = document.getElementById('hud');
+        const powersBar = document.getElementById('powersBar');
+        const activeBuffsBar = document.getElementById('activeBuffsBar');
+        const levelDisplay = document.getElementById('levelDisplay');
+        const targetDisplay = document.getElementById('targetDisplay');
+        const knifeCountDisplay = document.getElementById('knifeCountDisplay');
+        const dmgDisplay = document.getElementById('dmgDisplay');
+        const progressBar = document.getElementById('progressBar');
+        const startScreen = document.getElementById('startScreen');
+        const endModal = document.getElementById('endModal');
+        const modalIcon = document.getElementById('modalIcon');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalSubtitle = document.getElementById('modalSubtitle');
+        const modalActionBtn = document.getElementById('modalActionBtn');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const joystickZone = document.getElementById('joystickZone');
+        const joystickStick = document.getElementById('joystickStick');
+
+        // ==========================================
+        // GAME STATE & VARIABLES
+        // ==========================================
+        let gameState = 'MENU'; // MENU, PLAYING, SHOP, WIN, GAMEOVER
+        let previousStateBeforeShop = 'MENU';
+        let level = 1;
+        let kills = 0;
+        let targetKills = 10;
+        let bossSpawned = false;
+        let bossDefeated = false;
+        let lastTime = 0;
+        let screenShake = 0;
+
+        const WORLD_SIZE = 1700;
+
+        // Player Object
+        const player = {
+            x: 0,
+            y: 0,
+            radius: 22,
+            baseSpeed: 235,
+            hp: 100,
+            maxHp: 100,
+            knives: 10,
+            maxKnives: 52,
+            knifeAngle: 0,
+            knifeOrbitRadius: 68,
+            baseDamage: 20,
+            facing: 1,
+            walkCycle: 0,
+            invulnTimer: 0,
+            // Active Power Timers
+            buffs: {
+                magnet: 0,
+                rage: 0,
+                speed: 0
+            },
+            cooldowns: {
+                magnet: 0,
+                rage: 0,
+                speed: 0,
+                heal: 0
+            }
+        };
+
+        // Collections
+        let enemies = [];
+        let groundKnives = [];
+        let powerOrbs = [];
+        let floatingTexts = [];
+        let particles = [];
+        let mapProps = [];
+
+        // Input State
+        const keys = {};
+        const pointer = { active: false, startX: 0, startY: 0, currX: 0, currY: 0, dx: 0, dy: 0 };
+
+        // ==========================================
+        // INPUT LISTENERS (Touch, Mouse, Keyboard)
+        // ==========================================
+        window.addEventListener('keydown', e => {
+            keys[e.key.toLowerCase()] = true;
+            if (gameState === 'PLAYING') {
+                if (e.key === '1') activatePower('magnet');
+                if (e.key === '2') activatePower('rage');
+                if (e.key === '3') activatePower('speed');
+                if (e.key === '4') activatePower('heal');
+            }
+        });
+        window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+        function handlePointerDown(x, y) {
+            if (gameState !== 'PLAYING') return;
+            pointer.active = true;
+            pointer.startX = x;
+            pointer.startY = y;
+            pointer.currX = x;
+            pointer.currY = y;
+            pointer.dx = 0;
+            pointer.dy = 0;
+
+            joystickZone.style.left = `${x}px`;
+            joystickZone.style.top = `${y}px`;
+            joystickStick.style.transform = `translate(0px, 0px)`;
+            joystickZone.classList.remove('hidden');
+        }
+
+        function handlePointerMove(x, y) {
+            if (!pointer.active || gameState !== 'PLAYING') return;
+            pointer.currX = x;
+            pointer.currY = y;
+            
+            const rawDx = x - pointer.startX;
+            const rawDy = y - pointer.startY;
+            const dist = Math.hypot(rawDx, rawDy);
+            const maxDist = 45;
+
+            if (dist > 4) {
+                pointer.dx = rawDx / dist;
+                pointer.dy = rawDy / dist;
+                const clampDist = Math.min(dist, maxDist);
+                joystickStick.style.transform = `translate(${(rawDx / dist) * clampDist}px, ${(rawDy / dist) * clampDist}px)`;
+            } else {
+                pointer.dx = 0;
+                pointer.dy = 0;
+                joystickStick.style.transform = `translate(0px, 0px)`;
+            }
+        }
+
+        function handlePointerUp() {
+            pointer.active = false;
+            pointer.dx = 0;
+            pointer.dy = 0;
+            joystickZone.classList.add('hidden');
+        }
+
+        canvas.addEventListener('mousedown', e => handlePointerDown(e.clientX, e.clientY));
+        window.addEventListener('mousemove', e => handlePointerMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', handlePointerUp);
+
+        canvas.addEventListener('touchstart', e => {
+            if (e.touches.length > 0) handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: false });
+        window.addEventListener('touchmove', e => {
+            if (e.touches.length > 0) handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: false });
+        window.addEventListener('touchend', handlePointerUp);
+
+        soundToggleBtn.addEventListener('click', () => {
+            AudioEngine.muted = !AudioEngine.muted;
+            soundToggleBtn.textContent = AudioEngine.muted ? '🔇' : '🔊';
+        });
+
+        // ==========================================
+        // POWERS LOGIC
+        // ==========================================
+        function activatePower(type, freeFromOrb = false) {
+            if (gameState !== 'PLAYING') return;
+            if (!freeFromOrb && player.cooldowns[type] > 0) return;
+
+            AudioEngine.playPower();
+            if (type === 'magnet') {
+                player.buffs.magnet = 7.0;
+                if (!freeFromOrb) player.cooldowns.magnet = 15.0;
+                addFloatingText(player.x, player.y - 35, '🧲 MEGA MAGNET!', '#60a5fa', 1.1);
+                addParticles(player.x, player.y, '#60a5fa', 14);
+            } else if (type === 'rage') {
+                player.buffs.rage = 6.0;
+                if (!freeFromOrb) player.cooldowns.rage = 18.0;
+                addFloatingText(player.x, player.y - 35, '🔥 BLADE FRENZY!', '#f87171', 1.1);
+                addParticles(player.x, player.y, '#ef4444', 14);
+            } else if (type === 'speed') {
+                player.buffs.speed = 6.0;
+                if (!freeFromOrb) player.cooldowns.speed = 12.0;
+                addFloatingText(player.x, player.y - 35, '⚡ TURBO DASH!', '#34d399', 1.1);
+                addParticles(player.x, player.y, '#10b981', 14);
+            } else if (type === 'heal') {
+                const healAmt = Math.round(player.maxHp * 0.45);
+                player.hp = Math.min(player.maxHp, player.hp + healAmt);
+                player.knives = Math.min(player.maxKnives, player.knives + 3);
+                if (!freeFromOrb) player.cooldowns.heal = 20.0;
+                addFloatingText(player.x, player.y - 35, `💖 +${healAmt} HP & +3 BLADES`, '#f472b6', 1.05);
+                addParticles(player.x, player.y, '#ec4899', 14);
+                updateHUD();
+            }
+        }
+
+        document.getElementById('pwrMagnetBtn').addEventListener('click', () => activatePower('magnet'));
+        document.getElementById('pwrRageBtn').addEventListener('click', () => activatePower('rage'));
+        document.getElementById('pwrSpeedBtn').addEventListener('click', () => activatePower('speed'));
+        document.getElementById('pwrHealBtn').addEventListener('click', () => activatePower('heal'));
+
+        // ==========================================
+        // LEVEL, ENEMIES & GIANT BOSSES
+        // ==========================================
+        const bossArchetypes = [
+            { name: 'GOLIATH OGRE', color: '#4d7c0f', accent: '#bef264', weaponColor: '#d97706' },
+            { name: 'INFERNO TITAN', color: '#991b1b', accent: '#fb923c', weaponColor: '#ef4444' },
+            { name: 'FROST COLOSSUS', color: '#075985', accent: '#7dd3fc', weaponColor: '#38bdf8' },
+            { name: 'SHADOW REAPER', color: '#3b0764', accent: '#d8b4fe', weaponColor: '#a855f7' },
+            { name: 'GOLDEN EMPEROR', color: '#a16207', accent: '#fef08a', weaponColor: '#facc15' }
+        ];
+
+        function generateMapProps() {
+            mapProps = [];
+            const half = WORLD_SIZE / 2 - 80;
+            for (let i = 0; i < 26; i++) {
+                mapProps.push({
+                    x: (Math.random() * 2 - 1) * half,
+                    y: (Math.random() * 2 - 1) * half,
+                    type: Math.random() > 0.45 ? 'crystal' : 'rock',
+                    scale: 0.7 + Math.random() * 0.7
+                });
+            }
+        }
+
+        function initLevel(lvl) {
+            level = lvl;
+            kills = 0;
+            // Progressive difficulty: slightly more targets per level
+            targetKills = 6 + lvl * 2;
+            bossSpawned = false;
+            bossDefeated = false;
+            
+            player.x = 0;
+            player.y = 0;
+            player.maxHp = 100 + (lvl - 1) * 10;
+            player.hp = player.maxHp;
+            player.knives = Math.min(10 + Math.floor(lvl / 2), 20);
+            player.invulnTimer = 1.0;
+
+            enemies = [];
+            groundKnives = [];
+            powerOrbs = [];
+            floatingTexts = [];
+            particles = [];
+
+            generateMapProps();
+
+            // Spawn plenty of ground knives so both Hero & Enemies can collect them!
+            for (let i = 0; i < 24; i++) {
+                spawnGroundKnife();
+            }
+
+            // Spawn collectible power orbs on map
+            for (let i = 0; i < 4; i++) {
+                spawnPowerOrb();
+            }
+
+            const initialEnemies = Math.min(5 + Math.floor(lvl * 0.8), 13);
+            for (let i = 0; i < initialEnemies; i++) {
+                spawnEnemy();
+            }
+
+            updateHUD();
+        }
+
+        function spawnGroundKnife(nearX = null, nearY = null, scatter = false) {
+            const half = WORLD_SIZE / 2 - 60;
+            let x, y, vx = 0, vy = 0;
+            if (nearX !== null && nearY !== null) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = scatter ? (35 + Math.random() * 55) : (15 + Math.random() * 35);
+                x = Math.max(-half, Math.min(half, nearX + Math.cos(angle) * dist));
+                y = Math.max(-half, Math.min(half, nearY + Math.sin(angle) * dist));
+                if (scatter) {
+                    vx = Math.cos(angle) * 160;
+                    vy = Math.sin(angle) * 160;
+                }
+            } else {
+                x = (Math.random() * 2 - 1) * half;
+                y = (Math.random() * 2 - 1) * half;
+            }
+
+            groundKnives.push({
+                x,
+                y,
+                vx,
+                vy,
+                pickupDelay: scatter ? 0.45 : 0, // Short delay after clash drop so it bounces visibly
+                angle: -Math.PI / 4 + (Math.random() - 0.5) * 0.6,
+                bobOffset: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnPowerOrb() {
+            const half = WORLD_SIZE / 2 - 80;
+            const types = ['magnet', 'rage', 'speed', 'heal'];
+            powerOrbs.push({
+                x: (Math.random() * 2 - 1) * half,
+                y: (Math.random() * 2 - 1) * half,
+                type: types[Math.floor(Math.random() * types.length)],
+                bob: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnEnemy() {
+            const half = WORLD_SIZE / 2 - 60;
+            let x, y, dist;
+            do {
+                x = (Math.random() * 2 - 1) * half;
+                y = (Math.random() * 2 - 1) * half;
+                dist = Math.hypot(x - player.x, y - player.y);
+            } while (dist < 330);
+
+            const difficultyScale = 1 + (level - 1) * 0.14;
+            const roll = Math.random();
+            let type = 'zombie';
+            let maxHp = Math.round(55 * difficultyScale);
+            let speed = 82 + Math.min(level * 3, 45);
+            let radius = 21;
+            let enemyKnives = 2 + Math.floor(Math.random() * 3);
+
+            if (roll > 0.65) {
+                type = 'goblin';
+                maxHp = Math.round(95 * difficultyScale);
+                speed = 96 + Math.min(level * 3.5, 52);
+                radius = 23;
+                enemyKnives = 4 + Math.min(Math.floor(level / 2), 6);
+            } else if (roll > 0.35) {
+                type = 'brute';
+                maxHp = Math.round(145 * difficultyScale);
+                speed = 70 + Math.min(level * 2.5, 38);
+                radius = 27;
+                enemyKnives = 3 + Math.min(Math.floor(level / 3), 5);
+            }
+
+            enemies.push({
+                x, y,
+                isBoss: false,
+                type,
+                hp: maxHp,
+                maxHp,
+                speed,
+                radius,
+                knives: enemyKnives,
+                maxKnives: 18,
+                knifeAngle: Math.random() * Math.PI * 2,
+                hitFlash: 0,
+                hitCooldown: 0,
+                clashCooldown: 0,
+                walkCycle: Math.random() * 10
+            });
+        }
+
+        function spawnGiantBoss() {
+            bossSpawned = true;
+            const half = WORLD_SIZE / 2 - 120;
+            const angle = Math.random() * Math.PI * 2;
+            const bx = Math.max(-half, Math.min(half, player.x + Math.cos(angle) * 380));
+            const by = Math.max(-half, Math.min(half, player.y + Math.sin(angle) * 380));
+
+            const arch = bossArchetypes[(level - 1) % bossArchetypes.length];
+            const bossHp = Math.round((450 + level * 180) * (1 + (level - 1) * 0.08));
+            const bossKnives = Math.min(12 + level * 2, 32);
+
+            AudioEngine.playPower();
+            screenShake = 12;
+            addFloatingText(player.x, player.y - 60, `⚠️ GIANT BOSS: ${arch.name}!`, '#facc15', 1.25);
+
+            enemies.push({
+                x: bx,
+                y: by,
+                isBoss: true,
+                bossName: `${arch.name} (Lv.${level})`,
+                bossArch: arch,
+                type: 'boss',
+                hp: bossHp,
+                maxHp: bossHp,
+                speed: 78 + Math.min(level * 2, 35),
+                radius: 52, // Giant size!
+                knives: bossKnives,
+                maxKnives: 36,
+                knifeAngle: 0,
+                hitFlash: 0,
+                hitCooldown: 0,
+                clashCooldown: 0,
+                walkCycle: 0
+            });
+            updateHUD();
+        }
+
+        function addFloatingText(x, y, text, color = '#ff2a2a', scale = 1) {
+            floatingTexts.push({
+                x: x + (Math.random() - 0.5) * 24,
+                y: y - 15 + (Math.random() - 0.5) * 16,
+                text,
+                color,
+                scale,
+                vy: -55 - Math.random() * 25,
+                life: 0.8,
+                maxLife: 0.8
+            });
+        }
+
+        function addParticles(x, y, color, count = 6) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 45 + Math.random() * 120;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    color,
+                    size: 3 + Math.random() * 4,
+                    life: 0.35 + Math.random() * 0.2,
+                    maxLife: 0.55
+                });
+            }
+        }
+
+        function getPlayerCurrentDamage() {
+            const knifeDesign = getSelectedKnife();
+            const rageMult = player.buffs.rage > 0 ? 1.65 : 1.0;
+            return Math.round((player.baseDamage + Math.floor(player.knives / 6) * 2) * knifeDesign.powerMult * rageMult);
+        }
+
+        function updateHUD() {
+            levelDisplay.textContent = `Level. ${level}`;
+            knifeCountDisplay.textContent = player.knives;
+            dmgDisplay.textContent = getPlayerCurrentDamage();
+
+            const activeBoss = enemies.find(e => e.isBoss);
+            if (bossSpawned && activeBoss) {
+                targetDisplay.textContent = `🔥 BOSS: ${activeBoss.bossName}`;
+                const bossPct = Math.max(0, Math.round((activeBoss.hp / activeBoss.maxHp) * 100));
+                progressBar.style.width = `${bossPct}%`;
+                progressBar.className = 'h-full bg-gradient-to-r from-red-600 to-orange-400 rounded-full transition-all duration-150';
+            } else {
+                targetDisplay.textContent = `Defeat minions: ${kills}/${targetKills} (Boss Next!)`;
+                const pct = Math.min(100, Math.round((kills / targetKills) * 100));
+                progressBar.style.width = `${pct}%`;
+                progressBar.className = 'h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full transition-all duration-200';
+            }
+        }
+
+        function updatePowersUI() {
+            const map = [
+                { key: 'magnet', el: 'cdMagnet', btn: 'pwrMagnetBtn' },
+                { key: 'rage', el: 'cdRage', btn: 'pwrRageBtn' },
+                { key: 'speed', el: 'cdSpeed', btn: 'pwrSpeedBtn' },
+                { key: 'heal', el: 'cdHeal', btn: 'pwrHealBtn' }
+            ];
+            for (const item of map) {
+                const cdEl = document.getElementById(item.el);
+                if (player.cooldowns[item.key] > 0) {
+                    cdEl.classList.remove('hidden');
+                    cdEl.textContent = `${Math.ceil(player.cooldowns[item.key])}s`;
+                } else {
+                    cdEl.classList.add('hidden');
+                }
+            }
+
+            // Active buffs badges
+            let badgesHtml = '';
+            if (player.buffs.magnet > 0) badgesHtml += `<span class="bg-blue-600/85 text-white text-[10px] font-black px-2 py-0.5 rounded-full border border-blue-300">🧲 ${player.buffs.magnet.toFixed(1)}s</span>`;
+            if (player.buffs.rage > 0) badgesHtml += `<span class="bg-red-600/85 text-white text-[10px] font-black px-2 py-0.5 rounded-full border border-red-300">🔥 ${player.buffs.rage.toFixed(1)}s</span>`;
+            if (player.buffs.speed > 0) badgesHtml += `<span class="bg-emerald-600/85 text-white text-[10px] font-black px-2 py-0.5 rounded-full border border-emerald-300">⚡ ${player.buffs.speed.toFixed(1)}s</span>`;
+            activeBuffsBar.innerHTML = badgesHtml;
+        }
+
+        // ==========================================
+        // MAIN UPDATE LOOP
+        // ==========================================
+        function update(dt) {
+            if (gameState !== 'PLAYING') return;
+
+            if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 25);
+            if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+            // Update Buffs & Cooldowns
+            for (const k of ['magnet', 'rage', 'speed']) {
+                if (player.buffs[k] > 0) player.buffs[k] = Math.max(0, player.buffs[k] - dt);
+            }
+            for (const k of ['magnet', 'rage', 'speed', 'heal']) {
+                if (player.cooldowns[k] > 0) player.cooldowns[k] = Math.max(0, player.cooldowns[k] - dt);
+            }
+            updatePowersUI();
+
+            // 1. Player Movement
+            let moveX = 0, moveY = 0;
+            if (pointer.active) {
+                moveX = pointer.dx;
+                moveY = pointer.dy;
+            } else {
+                if (keys['w'] || keys['arrowup']) moveY -= 1;
+                if (keys['s'] || keys['arrowdown']) moveY += 1;
+                if (keys['a'] || keys['arrowleft']) moveX -= 1;
+                if (keys['d'] || keys['arrowright']) moveX += 1;
+                const len = Math.hypot(moveX, moveY);
+                if (len > 0) { moveX /= len; moveY /= len; }
+            }
+
+            const currentSpeed = player.baseSpeed * (player.buffs.speed > 0 ? 1.55 : 1.0);
+            if (moveX !== 0 || moveY !== 0) {
+                player.x += moveX * currentSpeed * dt;
+                player.y += moveY * currentSpeed * dt;
+                player.walkCycle += dt * 12;
+                if (moveX < -0.1) player.facing = -1;
+                if (moveX > 0.1) player.facing = 1;
+            } else {
+                player.walkCycle = 0;
+            }
+
+            const halfBound = WORLD_SIZE / 2 - player.radius;
+            player.x = Math.max(-halfBound, Math.min(halfBound, player.x));
+            player.y = Math.max(-halfBound, Math.min(halfBound, player.y));
+
+            // 2. Rotate Player's Knife Ring (Faster during Frenzy!)
+            player.knifeOrbitRadius = 62 + Math.min(player.knives * 0.45, 24);
+            const rotSpeed = player.buffs.rage > 0 ? 7.2 : 4.0;
+            player.knifeAngle += dt * rotSpeed;
+
+            // 3. Collectible Power Orbs
+            for (let i = powerOrbs.length - 1; i >= 0; i--) {
+                const orb = powerOrbs[i];
+                orb.bob += dt * 4;
+                if (Math.hypot(orb.x - player.x, orb.y - player.y) < player.radius + 26) {
+                    activatePower(orb.type, true);
+                    powerOrbs.splice(i, 1);
+                    setTimeout(() => { if (gameState === 'PLAYING') spawnPowerOrb(); }, 8000);
+                }
+            }
+
+            // 4. Ground Knives Physics & Collection (BOTH HERO AND ENEMIES COLLECT!)
+            const magnetRange = player.buffs.magnet > 0 ? 280 : (player.knifeOrbitRadius + 32);
+
+            for (let i = groundKnives.length - 1; i >= 0; i--) {
+                const gk = groundKnives[i];
+                gk.bobOffset += dt * 4;
+                if (gk.pickupDelay > 0) gk.pickupDelay -= dt;
+
+                // Apply scatter velocity after blade clash drop
+                if (Math.abs(gk.vx) > 1 || Math.abs(gk.vy) > 1) {
+                    gk.x += gk.vx * dt;
+                    gk.y += gk.vy * dt;
+                    gk.vx *= 0.88;
+                    gk.vy *= 0.88;
+                    gk.x = Math.max(-halfBound, Math.min(halfBound, gk.x));
+                    gk.y = Math.max(-halfBound, Math.min(halfBound, gk.y));
+                }
+
+                if (gk.pickupDelay > 0) continue;
+
+                // A. Hero Magnet & Pickup
+                const distToPlayer = Math.hypot(gk.x - player.x, gk.y - player.y);
+                if (distToPlayer < magnetRange) {
+                    const pullSpeed = player.buffs.magnet > 0 ? 12 : 8;
+                    gk.x += (player.x - gk.x) * dt * pullSpeed;
+                    gk.y += (player.y - gk.y) * dt * pullSpeed;
+                }
+
+                if (distToPlayer < player.knifeOrbitRadius + 10) {
+                    if (player.knives < player.maxKnives) {
+                        player.knives++;
+                        AudioEngine.playPickup();
+                        addParticles(gk.x, gk.y, '#fde047', 5);
+                        addFloatingText(player.x, player.y - 30, '+1 BLADE', '#fde047', 0.85);
+                        updateHUD();
+                    } else {
+                        player.hp = Math.min(player.maxHp, player.hp + 4);
+                    }
+                    groundKnives.splice(i, 1);
+                    if (groundKnives.length < 18) spawnGroundKnife();
+                    continue;
+                }
+
+                // B. Enemies Also Collect Ground Knives!
+                let collectedByEnemy = false;
+                for (const en of enemies) {
+                    if (en.knives >= en.maxKnives) continue;
+                    const enReach = en.radius + 18 + Math.min(en.knives * 1.2, 24);
+                    const distToEn = Math.hypot(gk.x - en.x, gk.y - en.y);
+                    if (distToEn < enReach) {
+                        en.knives++;
+                        addParticles(gk.x, gk.y, '#93c5fd', 4);
+                        addFloatingText(en.x, en.y - en.radius - 10, '+1 🗡️', '#93c5fd', 0.8);
+                        groundKnives.splice(i, 1);
+                        if (groundKnives.length < 18) spawnGroundKnife();
+                        collectedByEnemy = true;
+                        break;
+                    }
+                }
+                if (collectedByEnemy) continue;
+            }
+
+            // 5. Update Enemies, Blade-vs-Blade Clashes & Combat
+            const playerBladeOuter = player.knifeOrbitRadius + 26;
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const en = enemies[i];
+                if (en.hitFlash > 0) en.hitFlash -= dt;
+                if (en.hitCooldown > 0) en.hitCooldown -= dt;
+                if (en.clashCooldown > 0) en.clashCooldown -= dt;
+                en.knifeAngle -= dt * 3.4;
+                en.walkCycle += dt * 9;
+
+                // Enemy AI: Seek nearest ground knife if low on blades, otherwise chase Hero!
+                let targetX = player.x;
+                let targetY = player.y;
+
+                if (!en.isBoss && en.knives < 6 && groundKnives.length > 0) {
+                    let nearestGk = null;
+                    let bestDist = 260;
+                    for (const gk of groundKnives) {
+                        if (gk.pickupDelay > 0) continue;
+                        const d = Math.hypot(gk.x - en.x, gk.y - en.y);
+                        if (d < bestDist) {
+                            bestDist = d;
+                            nearestGk = gk;
+                        }
+                    }
+                    if (nearestGk) {
+                        targetX = nearestGk.x;
+                        targetY = nearestGk.y;
+                    }
+                }
+
+                const dx = targetX - en.x;
+                const dy = targetY - en.y;
+                const distToTarget = Math.hypot(dx, dy);
+                if (distToTarget > 1) {
+                    en.x += (dx / distToTarget) * en.speed * dt;
+                    en.y += (dy / distToTarget) * en.speed * dt;
+                }
+
+                // Soft separation between enemies
+                for (let j = i - 1; j >= 0; j--) {
+                    const other = enemies[j];
+                    const sdx = en.x - other.x;
+                    const sdy = en.y - other.y;
+                    const sdist = Math.hypot(sdx, sdy);
+                    const minSep = en.radius + other.radius;
+                    if (sdist > 0 && sdist < minSep) {
+                        const push = (minSep - sdist) * 0.5;
+                        en.x += (sdx / sdist) * push;
+                        en.y += (sdy / sdist) * push;
+                        other.x -= (sdx / sdist) * push;
+                        other.y -= (sdy / sdist) * push;
+                    }
+                }
+
+                const distToPlayer = Math.hypot(player.x - en.x, player.y - en.y);
+                const enemyBladeOuter = en.knives > 0 ? (en.radius + 24 + Math.min(en.knives * 1.1, 22)) : 0;
+
+                // A. HERO BLADE vs ENEMY BLADE CLASH! (Both drop 1 knife onto the ground to re-collect!)
+                if (player.knives > 0 && en.knives > 0 && distToPlayer < (playerBladeOuter + enemyBladeOuter - 10)) {
+                    if (en.clashCooldown <= 0) {
+                        en.clashCooldown = 0.38;
+                        player.knives = Math.max(0, player.knives - 1);
+                        en.knives = Math.max(0, en.knives - 1);
+
+                        const midX = (player.x + en.x) / 2;
+                        const midY = (player.y + en.y) / 2;
+
+                        // Drop 2 knives on ground (one from Hero, one from Enemy) so either can pick them up!
+                        spawnGroundKnife(midX, midY, true);
+                        spawnGroundKnife(midX, midY, true);
+
+                        AudioEngine.playClash();
+                        screenShake = Math.max(screenShake, 4);
+                        addParticles(midX, midY, '#ffffff', 10);
+                        addFloatingText(midX, midY - 12, '⚔️ CLASH!', '#fef08a', 0.95);
+                        updateHUD();
+                    }
+                }
+
+                // B. Hero Blade Ring Slashing Enemy Body
+                if (player.knives > 0 && distToPlayer < playerBladeOuter + en.radius) {
+                    if (distToPlayer > 0 && !en.isBoss) {
+                        en.x -= ((player.x - en.x) / distToPlayer) * 130 * dt;
+                        en.y -= ((player.y - en.y) / distToPlayer) * 130 * dt;
+                    }
+
+                    if (en.hitCooldown <= 0) {
+                        const dmg = getPlayerCurrentDamage();
+                        en.hp -= dmg;
+                        en.hitFlash = 0.1;
+                        const rateMult = player.buffs.rage > 0 ? 0.65 : 1.0;
+                        en.hitCooldown = Math.max(0.07, (0.22 - player.knives * 0.0025) * rateMult);
+                        
+                        AudioEngine.playSlash();
+                        addFloatingText(en.x, en.y, `${dmg}`, '#ff1e1e', en.isBoss ? 1.25 : 1.05);
+                        addParticles(en.x, en.y, '#fbbf24', 3);
+                        if (en.isBoss) updateHUD();
+                    }
+                }
+
+                // C. Enemy Blades or Body Hitting Hero Body
+                const enemyAttackReach = en.knives > 0 ? enemyBladeOuter : en.radius;
+                if (distToPlayer < player.radius + enemyAttackReach - 4) {
+                    if (player.invulnTimer <= 0) {
+                        const rawDmg = (en.isBoss ? 18 : 10) + level * 2 + Math.floor(en.knives * 0.8);
+                        player.hp -= rawDmg;
+                        player.invulnTimer = 0.65;
+                        screenShake = en.isBoss ? 12 : 7;
+                        AudioEngine.playHit();
+                        addFloatingText(player.x, player.y - 20, `-${rawDmg}`, '#ef4444', 1.2);
+                        addParticles(player.x, player.y, '#ef4444', 8);
+
+                        if (player.hp <= 0) {
+                            player.hp = 0;
+                            triggerGameOver();
+                            return;
+                        }
+                    }
+                }
+
+                // D. Check Enemy / Giant Boss Death
+                if (en.hp <= 0) {
+                    AudioEngine.playHit();
+                    addParticles(en.x, en.y, '#ffffff', en.isBoss ? 30 : 12);
+                    
+                    // Drop enemy's collected knives onto the ground!
+                    const dropCount = en.isBoss ? 8 : Math.max(1, Math.min(en.knives + 1, 4));
+                    for (let d = 0; d < dropCount; d++) {
+                        spawnGroundKnife(en.x, en.y, true);
+                    }
+
+                    const wasBoss = en.isBoss;
+                    enemies.splice(i, 1);
+
+                    if (wasBoss) {
+                        bossDefeated = true;
+                        triggerLevelWin();
+                        return;
+                    } else {
+                        kills++;
+                        updateHUD();
+                        if (kills >= targetKills && !bossSpawned) {
+                            spawnGiantBoss();
+                        } else if (enemies.length < Math.min(5 + Math.floor(level * 0.7), 12)) {
+                            spawnEnemy();
+                        }
+                    }
+                }
+            }
+
+            // 6. Floating Texts & Particles
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.vy *= 0.94;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        // ==========================================
+        // RENDERING HELPERS (Custom Skins & Bosses)
+        // ==========================================
+        function drawKnifeSprite(ctx, x, y, angle, scale = 1, design = null) {
+            const d = design || getSelectedKnife();
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.scale(scale, scale);
+
+            // Optional Glow Aura for Higher Tier Blades
+            if (d.glow) {
+                ctx.shadowColor = d.glow;
+                ctx.shadowBlur = 8;
+            }
+
+            // Wooden/Styled Handle
+            ctx.fillStyle = d.hilt;
+            ctx.strokeStyle = '#18181b';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(-12, -3.5, 14, 7, 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Crossguard
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(1, -6, 3.5, 12);
+
+            // Blade Shape Variations
+            ctx.beginPath();
+            if (d.shape === 'scimitar') {
+                ctx.moveTo(4, -4);
+                ctx.quadraticCurveTo(24, -9, 43, -2);
+                ctx.lineTo(35, 5);
+                ctx.lineTo(4, 4);
+            } else if (d.shape === 'broadsword') {
+                ctx.moveTo(4, -6);
+                ctx.lineTo(35, -6);
+                ctx.lineTo(44, 0);
+                ctx.lineTo(35, 6);
+                ctx.lineTo(4, 6);
+            } else if (d.shape === 'crystal' || d.shape === 'flame') {
+                ctx.moveTo(4, -5);
+                ctx.lineTo(18, -7);
+                ctx.lineTo(30, -4);
+                ctx.lineTo(44, 0);
+                ctx.lineTo(30, 4);
+                ctx.lineTo(18, 7);
+                ctx.lineTo(4, 5);
+            } else {
+                // Classic dagger / katana
+                ctx.moveTo(4, -4.5);
+                ctx.lineTo(34, -4.5);
+                ctx.lineTo(43, 0);
+                ctx.lineTo(34, 4.5);
+                ctx.lineTo(4, 4.5);
+            }
+            ctx.closePath();
+
+            const grad = ctx.createLinearGradient(4, -6, 4, 6);
+            grad.addColorStop(0, d.bladeTop);
+            grad.addColorStop(0.5, d.bladeTop);
+            grad.addColorStop(0.51, d.bladeBot);
+            grad.addColorStop(1, d.bladeBot);
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawArenaFloor(camX, camY) {
+            const bg = getSelectedBg();
+            ctx.fillStyle = bg.floor;
+            ctx.fillRect(0, 0, width, height);
+
+            const tileSize = 140;
+            const startCol = Math.floor((camX - width / 2) / tileSize) - 1;
+            const endCol = Math.ceil((camX + width / 2) / tileSize) + 1;
+            const startRow = Math.floor((camY - height / 2) / tileSize) - 1;
+            const endRow = Math.ceil((camY + height / 2) / tileSize) + 1;
+
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+            ctx.lineWidth = 3;
+
+            for (let r = startRow; r <= endRow; r++) {
+                for (let c = startCol; c <= endCol; c++) {
+                    const tx = c * tileSize;
+                    const ty = r * tileSize;
+                    const hash = Math.abs(Math.sin(c * 12.9898 + r * 78.233));
+                    ctx.fillStyle = hash > 0.5 ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)';
+                    ctx.fillRect(tx, ty, tileSize, tileSize);
+                    ctx.strokeRect(tx, ty, tileSize, tileSize);
+                }
+            }
+
+            for (const prop of mapProps) {
+                ctx.save();
+                ctx.translate(prop.x, prop.y);
+                ctx.scale(prop.scale, prop.scale);
+
+                if (prop.type === 'crystal') {
+                    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 18, 28, 12, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const spires = [
+                        { x: -12, y: 8, w: 12, h: 32, rot: -0.35 },
+                        { x: 12, y: 10, w: 11, h: 28, rot: 0.4 },
+                        { x: 0, y: 6, w: 15, h: 42, rot: 0.05 }
+                    ];
+                    for (const s of spires) {
+                        ctx.save();
+                        ctx.translate(s.x, s.y);
+                        ctx.rotate(s.rot);
+                        ctx.fillStyle = bg.crystal1;
+                        ctx.beginPath();
+                        ctx.moveTo(-s.w / 2, 0); ctx.lineTo(0, -s.h); ctx.lineTo(0, 0);
+                        ctx.fill();
+
+                        ctx.fillStyle = bg.crystal2;
+                        ctx.beginPath();
+                        ctx.moveTo(0, 0); ctx.lineTo(0, -s.h); ctx.lineTo(s.w / 2, 0);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                } else {
+                    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+                    ctx.beginPath();
+                    ctx.ellipse(4, 16, 36, 16, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = bg.rock;
+                    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(-28, 10); ctx.lineTo(-20, -18); ctx.lineTo(8, -22);
+                    ctx.lineTo(30, -4); ctx.lineTo(22, 16); ctx.lineTo(-10, 18);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            const half = WORLD_SIZE / 2;
+            ctx.strokeStyle = bg.wall;
+            ctx.lineWidth = 28;
+            ctx.strokeRect(-half - 14, -half - 14, WORLD_SIZE + 28, WORLD_SIZE + 28);
+        }
+
+        function drawHeroAvatar(ctx, avatar, facing = 1) {
+            // Optional Cape
+            if (avatar.cape) {
+                ctx.fillStyle = avatar.cape;
+                ctx.beginPath();
+                ctx.moveTo(-9, -4);
+                ctx.lineTo(9, -4);
+                ctx.lineTo(15, 16);
+                ctx.lineTo(-15, 16);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Legs
+            ctx.fillStyle = '#1f2937';
+            ctx.fillRect(-7, 10, 5, 11);
+            ctx.fillRect(2, 10, 5, 11);
+
+            // Tunic
+            ctx.fillStyle = avatar.tunic;
+            ctx.strokeStyle = '#090d16';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-10, -4);
+            ctx.lineTo(10, -4);
+            ctx.lineTo(13, 13);
+            ctx.lineTo(-13, 13);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Belt
+            ctx.fillStyle = avatar.crown;
+            ctx.fillRect(-10, 4, 20, 3);
+
+            // Head
+            ctx.fillStyle = avatar.skin;
+            ctx.strokeStyle = '#431407';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(0, -14, 12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Hair
+            ctx.fillStyle = avatar.hair;
+            ctx.beginPath();
+            ctx.arc(0, -16, 13, Math.PI * 0.9, Math.PI * 2.1);
+            ctx.lineTo(13, -6); ctx.lineTo(8, -12); ctx.lineTo(-8, -12); ctx.lineTo(-13, -6);
+            ctx.closePath();
+            ctx.fill();
+
+            // Crown / Headband
+            ctx.strokeStyle = avatar.crown;
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(-11, -19);
+            ctx.lineTo(11, -19);
+            ctx.stroke();
+
+            // Eyes
+            ctx.fillStyle = '#0f172a';
+            const eyeOffset = facing * 2;
+            ctx.beginPath();
+            ctx.arc(-4 + eyeOffset, -13, 1.8, 0, Math.PI * 2);
+            ctx.arc(4 + eyeOffset, -13, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawPlayer() {
+            ctx.save();
+            ctx.translate(player.x, player.y);
+
+            if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0) {
+                ctx.globalAlpha = 0.55;
+            }
+
+            // Active Buff Auras
+            if (player.buffs.magnet > 0) {
+                ctx.strokeStyle = 'rgba(96, 165, 250, 0.35)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(0, 0, player.knifeOrbitRadius + 40, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            if (player.buffs.rage > 0) {
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+                ctx.beginPath();
+                ctx.arc(0, 0, player.knifeOrbitRadius + 24, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Inner Collar Ring
+            ctx.strokeStyle = 'rgba(40, 30, 20, 0.45)';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.arc(0, 0, player.knifeOrbitRadius - 6, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Orbiting Knives
+            const selectedKnife = getSelectedKnife();
+            if (player.knives > 0) {
+                const step = (Math.PI * 2) / player.knives;
+                for (let i = 0; i < player.knives; i++) {
+                    const theta = player.knifeAngle + i * step;
+                    const kx = Math.cos(theta) * (player.knifeOrbitRadius - 10);
+                    const ky = Math.sin(theta) * (player.knifeOrbitRadius - 10);
+                    drawKnifeSprite(ctx, kx, ky, theta, 0.94, selectedKnife);
+                }
+            }
+
+            // Shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(0, 22, 16, 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const bob = Math.abs(Math.sin(player.walkCycle)) * 4;
+            ctx.translate(0, -bob);
+
+            drawHeroAvatar(ctx, getSelectedAvatar(), player.facing);
+            ctx.restore();
+
+            // Player Health Bar
+            const barW = 50;
+            const barH = 7;
+            const bx = player.x - barW / 2;
+            const by = player.y + 28;
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+            ctx.beginPath();
+            ctx.roundRect(bx - 1, by - 1, barW + 2, barH + 2, 3);
+            ctx.fill();
+
+            const hpPct = Math.max(0, player.hp / player.maxHp);
+            ctx.fillStyle = hpPct > 0.3 ? '#22c55e' : '#ef4444';
+            ctx.beginPath();
+            ctx.roundRect(bx, by, barW * hpPct, barH, 2);
+            ctx.fill();
+        }
+
+        function drawEnemies() {
+            const enemyBladeDesign = { bladeTop: '#e2e8f0', bladeBot: '#64748b', hilt: '#3f3f46', glow: null, shape: 'dagger' };
+
+            for (const en of enemies) {
+                ctx.save();
+                ctx.translate(en.x, en.y);
+
+                // Enemy Orbiting Knives
+                if (en.knives > 0) {
+                    const orbitR = en.radius + 14 + Math.min(en.knives * 0.9, 18);
+                    const step = (Math.PI * 2) / en.knives;
+                    for (let i = 0; i < en.knives; i++) {
+                        const theta = en.knifeAngle + i * step;
+                        const kx = Math.cos(theta) * orbitR;
+                        const ky = Math.sin(theta) * orbitR;
+                        drawKnifeSprite(ctx, kx, ky, theta, en.isBoss ? 1.05 : 0.75, enemyBladeDesign);
+                    }
+                }
+
+                // Shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.beginPath();
+                ctx.ellipse(0, en.radius, en.radius * 0.8, en.isBoss ? 16 : 7, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                const bob = Math.abs(Math.sin(en.walkCycle)) * (en.isBoss ? 6 : 3);
+                ctx.translate(0, -bob);
+
+                if (en.hitFlash > 0) ctx.filter = 'brightness(2.5)';
+
+                if (en.isBoss) {
+                    // GIANT LEVEL BOSS RENDERING
+                    const arch = en.bossArch;
+                    ctx.scale(2.15, 2.15);
+
+                    // Massive Shoulders & Armor
+                    ctx.fillStyle = arch.color;
+                    ctx.strokeStyle = '#090d16';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.roundRect(-18, -10, 36, 30, 8);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Boss Chest Core
+                    ctx.fillStyle = arch.accent;
+                    ctx.beginPath();
+                    ctx.arc(0, 4, 7, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Giant Horned Head
+                    ctx.fillStyle = arch.color;
+                    ctx.beginPath();
+                    ctx.arc(0, -18, 14, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Giant Horns
+                    ctx.fillStyle = arch.accent;
+                    ctx.beginPath();
+                    ctx.moveTo(-12, -22); ctx.lineTo(-24, -36); ctx.lineTo(-6, -28);
+                    ctx.moveTo(12, -22); ctx.lineTo(24, -36); ctx.lineTo(6, -28);
+                    ctx.fill();
+
+                    // Glowing Boss Eyes
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(-5, -18, 2.5, 0, Math.PI * 2);
+                    ctx.arc(5, -18, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (en.type === 'goblin') {
+                    ctx.fillStyle = '#0f766e';
+                    ctx.beginPath();
+                    ctx.roundRect(-12, -4, 24, 22, 6);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#5eead4';
+                    ctx.beginPath();
+                    ctx.arc(0, -12, 13, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#475569';
+                    ctx.beginPath();
+                    ctx.arc(0, -14, 14, Math.PI, 0);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(-4, -11, 2.2, 0, Math.PI * 2);
+                    ctx.arc(4, -11, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (en.type === 'brute') {
+                    ctx.fillStyle = '#7f1d1d';
+                    ctx.beginPath();
+                    ctx.roundRect(-16, -8, 32, 28, 8);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fca5a5';
+                    ctx.beginPath();
+                    ctx.arc(0, -16, 14, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(-10, -18, 20, 5);
+                } else {
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.beginPath();
+                    ctx.roundRect(-11, -4, 22, 22, 6);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.beginPath();
+                    ctx.arc(0, -13, 12, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#334155';
+                    ctx.beginPath();
+                    ctx.arc(-4, -12, 2, 0, Math.PI * 2);
+                    ctx.arc(4, -12, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+
+                // Enemy Health Bar
+                const barW = en.isBoss ? 96 : 46;
+                const barH = en.isBoss ? 11 : 8;
+                const bx = en.x - barW / 2;
+                const by = en.y - en.radius - (en.isBoss ? 38 : 22);
+
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+                ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+
+                const pct = Math.max(0, en.hp / en.maxHp);
+                ctx.fillStyle = en.isBoss ? '#f59e0b' : '#dc2626';
+                ctx.fillRect(bx, by, barW * pct, barH);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `900 ${en.isBoss ? 11 : 10}px Nunito, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText(Math.ceil(en.hp), en.x, by + (en.isBoss ? 9 : 7.5));
+            }
+        }
+
+        function drawGroundItems() {
+            // Ground Knives
+            for (const gk of groundKnives) {
+                const bobY = Math.sin(gk.bobOffset) * 4;
+                ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+                ctx.beginPath();
+                ctx.arc(gk.x, gk.y + 4, 17, 0, Math.PI * 2);
+                ctx.fill();
+
+                drawKnifeSprite(ctx, gk.x - 12, gk.y + bobY, gk.angle, 0.9, getSelectedKnife());
+            }
+
+            // Collectible Power Orbs
+            const orbMeta = {
+                magnet: { icon: '🧲', color: '#3b82f6' },
+                rage: { icon: '🔥', color: '#ef4444' },
+                speed: { icon: '⚡', color: '#10b981' },
+                heal: { icon: '💖', color: '#ec4899' }
+            };
+            for (const orb of powerOrbs) {
+                const meta = orbMeta[orb.type];
+                const bobY = Math.sin(orb.bob) * 5;
+                ctx.save();
+                ctx.translate(orb.x, orb.y + bobY);
+
+                ctx.fillStyle = meta.color;
+                ctx.shadowColor = meta.color;
+                ctx.shadowBlur = 14;
+                ctx.beginPath();
+                ctx.arc(0, 0, 18, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.font = '16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(meta.icon, 0, 1);
+                ctx.restore();
+            }
+        }
+
+        function drawEffects() {
+            for (const p of particles) {
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            for (const ft of floatingTexts) {
+                const alpha = Math.min(1, (ft.life / ft.maxLife) * 1.5);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.translate(ft.x, ft.y);
+                ctx.scale(ft.scale, ft.scale);
+
+                ctx.font = '900 19px "Fredoka One", Nunito, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#2b0909';
+                ctx.strokeText(ft.text, 0, 0);
+
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, 0, 0);
+                ctx.restore();
+            }
+        }
+
+        // ==========================================
+        // MAIN RENDER & GAME LOOP
+        // ==========================================
+        function render() {
+            ctx.clearRect(0, 0, width, height);
+
+            const shakeX = (Math.random() - 0.5) * screenShake;
+            const shakeY = (Math.random() - 0.5) * screenShake;
+            const camX = player.x + shakeX;
+            const camY = player.y + shakeY;
+
+            ctx.save();
+            ctx.translate(width / 2 - camX, height / 2 - camY);
+
+            drawArenaFloor(camX, camY);
+            drawGroundItems();
+            drawEnemies();
+            drawPlayer();
+            drawEffects();
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // UNLIMITED SEQUENTIAL SHOP & AD SYSTEM
+        // ==========================================
+        const shopModal = document.getElementById('shopModal');
+        const shopItemsContainer = document.getElementById('shopItemsContainer');
+        const adModal = document.getElementById('adModal');
+        const adProgressBar = document.getElementById('adProgressBar');
+        const adTimerText = document.getElementById('adTimerText');
+
+        function openShop() {
+            AudioEngine.init();
+            previousStateBeforeShop = gameState;
+            gameState = 'SHOP';
+            handlePointerUp();
+            shopModal.classList.remove('hidden');
+            renderShopItems();
+        }
+
+        function closeShop() {
+            shopModal.classList.add('hidden');
+            gameState = previousStateBeforeShop;
+            updateHUD();
+        }
+
+        document.getElementById('openShopMenuBtn').addEventListener('click', openShop);
+        document.getElementById('shopHudBtn').addEventListener('click', openShop);
+        document.getElementById('closeShopBtn').addEventListener('click', closeShop);
+
+        document.querySelectorAll('.shop-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                armory.activeTab = btn.dataset.tab;
+                document.querySelectorAll('.shop-tab').forEach(b => {
+                    if (b.dataset.tab === armory.activeTab) {
+                        b.className = 'shop-tab py-2 rounded-xl font-black text-xs uppercase bg-amber-500 text-black transition';
+                    } else {
+                        b.className = 'shop-tab py-2 rounded-xl font-black text-xs uppercase text-amber-200 hover:bg-white/10 transition';
+                    }
+                });
+                renderShopItems();
+            });
+        });
+
+        function watchAdToUnlock(category, index) {
+            AudioEngine.init();
+            adModal.classList.remove('hidden');
+            let elapsed = 0;
+            const duration = 2.4; // Fast simulated ad
+            adProgressBar.style.width = '0%';
+            adTimerText.textContent = 'Watching Ad...';
+
+            const interval = setInterval(() => {
+                elapsed += 0.1;
+                const pct = Math.min(100, Math.round((elapsed / duration) * 100));
+                adProgressBar.style.width = `${pct}%`;
+                adTimerText.textContent = `Unlocking in ${Math.max(0, (duration - elapsed)).toFixed(1)}s...`;
+
+                if (elapsed >= duration) {
+                    clearInterval(interval);
+                    adModal.classList.add('hidden');
+
+                    const catObj = armory[category];
+                    catObj.unlockedCount = index + 1;
+                    catObj.selectedId = index;
+
+                    // INFINITE APPEND RULE: Whenever 1 item is unlocked, generate and append a brand new design at the end!
+                    const nextNewIndex = catObj.items.length;
+                    if (category === 'knives') catObj.items.push(createKnifeDesign(nextNewIndex));
+                    if (category === 'avatars') catObj.items.push(createAvatarDesign(nextNewIndex));
+                    if (category === 'backgrounds') catObj.items.push(createBgDesign(nextNewIndex));
+
+                    AudioEngine.playWin();
+                    renderShopItems();
+                    updateHUD();
+                }
+            }, 100);
+        }
+
+        function renderShopItems() {
+            const cat = armory.activeTab;
+            const catObj = armory[cat];
+            shopItemsContainer.innerHTML = '';
+
+            catObj.items.forEach((item, idx) => {
+                const isUnlocked = idx < catObj.unlockedCount;
+                const isNextToUnlock = idx === catObj.unlockedCount;
+                const isSelected = catObj.selectedId === idx;
+
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between p-3 rounded-2xl border-2 transition ${
+                    isSelected ? 'bg-amber-900/60 border-amber-400' :
+                    isUnlocked ? 'bg-black/40 border-white/15' :
+                    isNextToUnlock ? 'bg-emerald-950/50 border-emerald-400/60' :
+                    'bg-black/60 border-white/5 opacity-60'
+                }`;
+
+                // Mini Preview Canvas
+                const previewCanvas = document.createElement('canvas');
+                previewCanvas.width = 56;
+                previewCanvas.height = 56;
+                previewCanvas.className = 'rounded-xl bg-black/40 border border-white/10 shrink-0';
+                const pctx = previewCanvas.getContext('2d');
+
+                if (cat === 'knives') {
+                    drawKnifeSprite(pctx, 14, 42, -Math.PI / 4, 0.85, item);
+                } else if (cat === 'avatars') {
+                    pctx.save();
+                    pctx.translate(28, 36);
+                    pctx.scale(1.1, 1.1);
+                    drawHeroAvatar(pctx, item, 1);
+                    pctx.restore();
+                } else {
+                    pctx.fillStyle = item.floor;
+                    pctx.fillRect(0, 0, 56, 56);
+                    pctx.strokeStyle = item.wall;
+                    pctx.lineWidth = 6;
+                    pctx.strokeRect(0, 0, 56, 56);
+                    pctx.fillStyle = item.crystal1;
+                    pctx.beginPath();
+                    pctx.moveTo(28, 12); pctx.lineTo(38, 42); pctx.lineTo(18, 42);
+                    pctx.closePath();
+                    pctx.fill();
+                }
+
+                const infoDiv = document.createElement('div');
+                infoDiv.className = 'flex-1 px-3 text-left';
+                const statText = cat === 'knives'
+                    ? `<span class="text-emerald-400 font-black text-xs">⚔️ Power: ${Math.round(item.powerMult * 100)}% (+${Math.round((item.powerMult - 1) * 100)}% DMG)</span>`
+                    : `<span class="text-amber-200/70 text-xs font-bold">Tier #${idx + 1} Exclusive</span>`;
+
+                infoDiv.innerHTML = `
+                    <div class="text-white font-black text-sm">${item.name}</div>
+                    ${statText}
+                `;
+
+                const actionBtn = document.createElement('button');
+                if (isSelected) {
+                    actionBtn.className = 'px-3 py-2 rounded-xl bg-amber-400 text-black font-black text-xs uppercase';
+                    actionBtn.textContent = 'EQUIPPED';
+                } else if (isUnlocked) {
+                    actionBtn.className = 'px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-black text-xs uppercase cursor-pointer';
+                    actionBtn.textContent = 'EQUIP';
+                    actionBtn.onclick = () => {
+                        catObj.selectedId = idx;
+                        AudioEngine.playPickup();
+                        renderShopItems();
+                        updateHUD();
+                    };
+                } else if (isNextToUnlock) {
+                    actionBtn.className = 'px-3 py-2 rounded-xl bg-gradient-to-b from-green-500 to-green-600 text-white font-black text-xs uppercase shadow-md cursor-pointer active:scale-95';
+                    actionBtn.innerHTML = '🎬 WATCH AD';
+                    actionBtn.onclick = () => watchAdToUnlock(cat, idx);
+                } else {
+                    actionBtn.className = 'px-3 py-2 rounded-xl bg-zinc-800 text-zinc-400 font-black text-xs uppercase cursor-not-allowed';
+                    actionBtn.innerHTML = '🔒 LOCKED';
+                }
+
+                row.appendChild(previewCanvas);
+                row.appendChild(infoDiv);
+                row.appendChild(actionBtn);
+                shopItemsContainer.appendChild(row);
+            });
+        }
+
+        // ==========================================
+        // GAME FLOW CONTROLS
+        // ==========================================
+        function startGame() {
+            AudioEngine.init();
+            startScreen.classList.add('hidden');
+            endModal.classList.add('hidden');
+            hud.classList.remove('hidden');
+            powersBar.classList.remove('hidden');
+            initLevel(1);
+            gameState = 'PLAYING';
+        }
+
+        function triggerLevelWin() {
+            gameState = 'WIN';
+            handlePointerUp();
+            AudioEngine.playWin();
+            modalIcon.textContent = '👑';
+            modalTitle.textContent = `LEVEL ${level} BOSS SLAIN!`;
+            modalTitle.className = 'game-title text-2xl sm:text-3xl text-amber-400 mb-2';
+            modalSubtitle.textContent = `Giant Boss defeated! Ready for Level ${level + 1} (Harder Wave & Stronger Boss)?`;
+            modalActionBtn.textContent = `NEXT: LEVEL ${level + 1}`;
+            endModal.classList.remove('hidden');
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            handlePointerUp();
+            modalIcon.textContent = '💀';
+            modalTitle.textContent = 'DEFEATED!';
+            modalTitle.className = 'game-title text-3xl text-red-500 mb-2';
+            modalSubtitle.textContent = `You reached Level ${level}. Upgrade your knife in Armory or retry!`;
+            modalActionBtn.textContent = 'RETRY LEVEL';
+            endModal.classList.remove('hidden');
+        }
+
+        document.getElementById('startBtn').addEventListener('click', startGame);
+
+        modalActionBtn.addEventListener('click', () => {
+            AudioEngine.init();
+            endModal.classList.add('hidden');
+            if (gameState === 'WIN') {
+                initLevel(level + 1);
+            } else {
+                initLevel(level);
+            }
+            gameState = 'PLAYING';
+        });
+
+        window.onload = function () {
+            initLevel(1);
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
